@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """USE CASE 4 - validate inputs/rules.csv, offline and against the live FMC.
 
-Columns (same as the dCloud starter kit):
+Columns:
   rule_name,src_zones,dst_zones,src_networks,dst_networks,service_objects,
   action,enabled,log_begin,log_end,comment
 

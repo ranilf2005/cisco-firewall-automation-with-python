@@ -13,5 +13,5 @@ governed by its own license:
   - urllib3 (MIT)
   - pytest, ruff (development only; MIT)
 
-Cisco, Cisco Secure Firewall, Firewall Management Center, Firepower Threat Defense and Cisco dCloud are trademarks or registered trademarks of Cisco Systems,
+Cisco, Cisco Secure Firewall, Firewall Management Center, Firepower Threat Defense and Cisco Modeling Labs are trademarks or registered trademarks of Cisco Systems,
 Inc. and/or its affiliates in the U.S. and certain other countries.

@@ -6,7 +6,7 @@
 [![Cisco Secure Firewall](https://img.shields.io/badge/Cisco-Secure%20Firewall%20FMC-049fd9?logo=cisco)](https://developer.cisco.com/secure-firewall/)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](./CODE_OF_CONDUCT.md)
 
-Python scripts that automate **Cisco Secure Firewall Management Center (FMC)** through its REST API: export the inventory, create network objects, services, access rules and (optionally) manual NAT rules from CSV files, and run a read-only compliance report. The scripts, CSV formats and commands match the **dCloud Secure Firewall Automation starter kit** (`~/secure-firewall-automation-starter`). This is the code for **Lab 2 · Part 1** of the [Secure Firewall Automation dCloud lab](https://ranilf2005.github.io/dcloud_automation/lab2-python/).
+Python scripts that automate **Cisco Secure Firewall Management Center (FMC)** through its REST API: export the inventory, create network objects, services, access rules and (optionally) manual NAT rules from CSV files, and run a read-only compliance report. Everything you need is in this repository: the scripts, sample CSV inputs, a settings template and a step-by-step [lab guide](./docs/lab-guide.md). This is **Part 1** of a three-part series (Python, [Terraform](https://github.com/ranilf2005/cisco-firewall-managing-FMC-objects-with-terraform), [Ansible](https://github.com/ranilf2005/cisco-firewall-ansible-automation-with-FMC)).
 
 > [!WARNING]
 > **Lab and learning use only.** These are proof-of-concept scripts for labs, demos and workshops. Do not run them against production firewalls. Adapt, validate and test them for your environment and follow your change-control process.
@@ -22,7 +22,7 @@ flowchart LR
   fmc -->|Deploy (manual)| ftd["FTD"]
 ```
 
-**Status:** `1.1.0` · Beta · for labs, demos and workshops — not production. Built for FMC 7.6 in the Cisco dCloud lab. 19 offline unit tests (no FMC needed).
+**Status:** `1.2.0` · Beta · for labs, demos and workshops — not production. Tested with FMC 7.6. 22 offline unit tests (no FMC needed).
 
 ## Use Case
 
@@ -58,7 +58,7 @@ flowchart LR
 
 | Requirement | Notes |
 |---|---|
-| Cisco Secure Firewall Management Center | 7.x with REST API enabled (dCloud lab: FMC 7.6) |
+| Cisco Secure Firewall Management Center | 7.x with REST API enabled (tested with 7.6) |
 | FMC API user | Dedicated account with the roles needed to create objects and rules |
 | Python | 3.10 or later |
 | Network access | HTTPS from your workstation to FMC |
@@ -126,7 +126,7 @@ All settings live in `python/.env` (git-ignored). Environment variables that are
 
 In `rules.csv`, put several names in one field separated by `;` (for example `inside;dmz`), or leave a field empty for "any". Every name must already exist on FMC. Validation errors use spreadsheet row numbers (the header is row 1).
 
-> **Lab teaching point:** as in the dCloud starter kit, row 2 of `inputs/rules.csv` uses the zone `server`, which does not exist on the lab FMC. `validate_rules.py` reports `Row 2: unknown zone server`; the lab asks you to fix it (use `inside`).
+> **Lab teaching point:** row 2 of `inputs/rules.csv` deliberately uses the zone `server`, which a typical lab FMC does not have. `validate_rules.py` reports `Row 2: unknown zone server`; the lab asks you to fix it (use `inside`).
 
 ## Usage
 
@@ -191,7 +191,7 @@ pytest -q
 .github/                CI workflow and issue templates
 LICENSES/               License texts (REUSE/SPDX)
 docs/
-  lab-guide.md          Step-by-step lab (dCloud)
+  lab-guide.md          Step-by-step lab
   TESTING.md            Test order, per-use-case checks, rollback
   ADVANCED_USE_CASES.md VPN and device onboarding (guided steps)
   REFERENCES.md         Cisco documentation used
@@ -214,14 +214,13 @@ LICENSE, NOTICE, SECURITY.md
 
 - [Lab guide](./docs/lab-guide.md) — the full step-by-step lab with expected output
 - [Testing and validation](./docs/TESTING.md) · [Advanced use cases](./docs/ADVANCED_USE_CASES.md) · [References](./docs/REFERENCES.md)
-- [Published lab (with screenshots)](https://ranilf2005.github.io/dcloud_automation/lab2-python/)
 - [Security](./SECURITY.md) — guardrails and operator responsibilities
 - [FMC REST API Quick Start Guide](https://www.cisco.com/c/en/us/support/security/defense-center/products-programming-reference-guides-list.html)
 
 ## Related Sandbox
 
 - [Cisco DevNet Sandbox](https://developer.cisco.com/site/sandbox/) — search for "Secure Firewall" / "FMC".
-- The lab itself runs in **Cisco dCloud** ("Secure Firewall Automation").
+- [Cisco Modeling Labs](https://developer.cisco.com/modeling-labs/) — build your own FMC/FTD lab.
 - Companion repos: [Terraform](https://github.com/ranilf2005/cisco-firewall-managing-FMC-objects-with-terraform) (Part 2) and [Ansible](https://github.com/ranilf2005/cisco-firewall-ansible-automation-with-FMC) (Part 3).
 
 ## Links to DevNet Learning Labs
@@ -263,4 +262,4 @@ Third-party packages are installed separately, not redistributed: requests (Apac
 
 This is an independent community project. It is **not** an official Cisco product, is **not** supported by Cisco TAC, and comes with no Cisco warranty. It is intended for lab, demo and enablement use. Review [SECURITY.md](./SECURITY.md) before running it against any FMC.
 
-Cisco, Cisco Secure Firewall, Firewall Management Center, Firepower Threat Defense and Cisco dCloud are trademarks or registered trademarks of Cisco Systems, Inc.
+Cisco, Cisco Secure Firewall, Firewall Management Center, Firepower Threat Defense and Cisco Modeling Labs are trademarks or registered trademarks of Cisco Systems, Inc.

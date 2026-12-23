@@ -1,6 +1,6 @@
 # Testing and Validation
 
-Adapted from the dCloud Secure Firewall Automation starter kit.
+How to test each use case safely, and how to roll back.
 
 ## Golden rule
 

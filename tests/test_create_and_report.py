@@ -57,11 +57,11 @@ def test_rule_payload_and_idempotency():
 def test_compliance_checks():
     objs = [
         {"name": "APP1_HOST", "value": "10.10.10.10"},
-        {"name": "gatway_198.18.1.1", "value": "10.10.10.10"},
+        {"name": "gatway_10.0.0.1", "value": "10.10.10.10"},
         {"name": "any-ipv4", "value": "0.0.0.0/0", "metadata": {"readOnly": {"state": True}}},
     ]
     found = {(f["type"], f["name"]) for f in check_objects(objs, r"^(APP|NET_|HOST_|DB|DNS)")}
-    assert ("NAMING", "gatway_198.18.1.1") in found and ("DUPLICATE_VALUE", "gatway_198.18.1.1") in found
+    assert ("NAMING", "gatway_10.0.0.1") in found and ("DUPLICATE_VALUE", "gatway_10.0.0.1") in found
     assert not any(n == "any-ipv4" for _, n in found)
     assert any(n == "any-ipv4" for _, n in
                {(f["type"], f["name"]) for f in check_objects(objs, r"^[A-Z]", include_system=True)})

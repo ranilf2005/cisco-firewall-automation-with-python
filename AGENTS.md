@@ -3,7 +3,7 @@
 Guidance for AI coding assistants working in this repository.
 
 ## What this repo is
-Python scripts that automate Cisco Secure Firewall Management Center (FMC) through its REST API, for the dCloud "Secure Firewall Automation" lab (Lab 2, Part 1).
+Python scripts that automate Cisco Secure Firewall Management Center (FMC) through its REST API, with a step-by-step lab guide (Part 1 of a Python / Terraform / Ansible series).
 
 ## Layout
 - `python/common/` – shared code: `config.py` (settings from `python/.env`), `fmc_client.py` (auth, refresh, paging, 429 retry), `logger.py`, `utils.py`.

@@ -34,4 +34,4 @@ jobs:
       - name: Check no secrets are committed
         run: |
           test ! -f python/.env
-          ! grep -rEn "FMC_PASSWORD=.+" --include="*.example" --include="*.md" --include="*.py" .
+          ! grep -rEn "FMC_PASSWORD=['\"]?[^<'\"[:space:]]" --include="*.example" --include="*.md" --include="*.py" .

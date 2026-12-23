@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """USE CASE 5 (optional) - validate inputs/nat.csv, offline and against the live FMC.
 
-Columns (same as the dCloud starter kit):
+Columns:
   name,nat_type,source_network,translated_network,destination_interface
 
 - nat_type: STATIC or DYNAMIC

@@ -54,7 +54,7 @@ LOOKUP = {
 
 
 def test_shipped_rules_csv_has_the_lab_teaching_error():
-    """The dCloud lab asks students to find and fix zone 'server' on row 2."""
+    """The lab guide asks students to find and fix zone 'server' on row 2."""
     rows = read_csv(ROOT / "inputs/rules.csv", RULE_COLUMNS)
     assert validate_rows_offline(rows) == []
     assert validate_references(rows, LOOKUP) == ["Row 2: unknown zone server"]

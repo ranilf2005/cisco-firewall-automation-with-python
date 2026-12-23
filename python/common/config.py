@@ -64,8 +64,16 @@ def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
         raise ConfigError(
             f"Missing settings: {', '.join(missing)}. Copy python/.env.example to python/.env and fill it in."
         )
+    placeholders = [
+        n for n, v in (("FMC_HOST", host), ("FMC_USERNAME", user), ("FMC_PASSWORD", password))
+        if "<" in v and ">" in v
+    ]
+    if placeholders:
+        raise ConfigError(
+            f"Replace the <...> placeholder(s) in python/.env with your own values: {', '.join(placeholders)}."
+        )
     if not host.startswith("https://"):
-        raise ConfigError("FMC_HOST must start with https:// (for example https://198.18.1.10).")
+        raise ConfigError("FMC_HOST must start with https:// (for example https://<your-fmc-address>).")
 
     return Settings(
         fmc_host=host,

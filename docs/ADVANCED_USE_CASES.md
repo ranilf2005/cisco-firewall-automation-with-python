@@ -1,6 +1,6 @@
 # Advanced Use Cases (guided, not coded)
 
-From the dCloud Secure Firewall Automation starter kit. These vary more between FMC releases and designs, so they are documented as guided steps rather than scripts. Do them in a **lab first**.
+These vary more between FMC releases and designs, so they are documented as guided steps rather than scripts. Do them in a **lab first**.
 
 ## VPN automation
 
