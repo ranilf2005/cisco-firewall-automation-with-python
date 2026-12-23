@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Cisco Systems, Inc. and its affiliates
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "cisco-firewall-automation-with-python"
+version = "1.0.0"
+description = "Lab automation for Cisco Secure Firewall Management Center (FMC) with Python and the REST API"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Ranil Fernando" }]
+dependencies = ["requests>=2.31", "python-dotenv>=1.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["python"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# scripts add python/ to sys.path before importing the shared package
+"python/*/*.py" = ["E402", "I001"]

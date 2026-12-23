@@ -1,0 +1,26 @@
+# Secrets
+python/.env
+.env
+*.token
+
+# Generated reports (keep the folder)
+outputs/reports/*
+!outputs/reports/.gitkeep
+outputs/logs/
+outputs/backups/
+
+# Python
+fw/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Editors / OS
+.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db

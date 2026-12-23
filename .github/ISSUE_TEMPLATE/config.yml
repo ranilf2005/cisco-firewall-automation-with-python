@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Cisco DevNet Community
+    url: https://community.cisco.com/t5/devnet/ct-p/devnet
+    about: General Secure Firewall / FMC API questions

@@ -1,0 +1,17 @@
+Secure Firewall Automation with Python
+Copyright 2026 Cisco Systems, Inc. and its affiliates.
+
+This product is licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+This project invokes, but does not redistribute, the following
+third-party software. Each is installed separately by the user and is
+governed by its own license:
+
+  - requests (Apache-2.0)
+  - python-dotenv (BSD-3-Clause)
+  - urllib3 (MIT)
+  - pytest, ruff (development only; MIT)
+
+Cisco, Cisco Secure Firewall, Firewall Management Center, Firepower Threat Defense and Cisco dCloud are trademarks or registered trademarks of Cisco Systems,
+Inc. and/or its affiliates in the U.S. and certain other countries.
