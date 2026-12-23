@@ -10,8 +10,9 @@ You will:
 2. **Validate and create** network objects from a CSV file.
 3. **Validate and create** service (port) objects from a CSV file.
 4. **Validate and create** access control rules from a CSV file.
-5. **Deploy** the policy from FMC to the firewall (FTD).
-6. **Audit** the configuration with a read-only compliance report.
+5. *(Optional)* **Validate and create** manual NAT rules from a CSV file.
+6. **Deploy** the policy from FMC to the firewall (FTD).
+7. **Audit** the configuration with a read-only compliance report.
 
 > Part 1 also produces the **domain UUID** and **access policy ID** used in Part 2 ([Terraform](https://github.com/ranilf2005/cisco-firewall-managing-FMC-objects-with-terraform)) and Part 3 ([Ansible](https://github.com/ranilf2005/cisco-firewall-ansible-automation-with-FMC)).
 
@@ -57,7 +58,7 @@ If FMC says your account is already logged in, click **End Existing Session** (o
 
 ## Step 2 — Get the project and prepare Python
 
-In the dCloud lab the project is pre-installed in `~/secure-firewall-automation-starter`. On your own machine, clone this repository instead:
+In the dCloud lab the project is pre-installed in `~/secure-firewall-automation-starter`. This repository contains the same Python scripts, CSV formats and commands. On your own machine, clone it instead:
 
 ```bash
 git clone https://github.com/ranilf2005/cisco-firewall-automation-with-python.git
@@ -97,6 +98,8 @@ python3 python/inventory/get_inventory.py
 | `INFO common.fmc_client Authenticated to FMC` | Login worked and a token was received |
 | `WARNING ... VERIFY_SSL=false: certificate checks are OFF` | Expected in the lab only |
 | `INFO __main__ Inventory export complete. Files written to outputs/reports` | **USE CASE 1 passed** |
+
+Every run is also written to `outputs/logs/automation.log`.
 
 Check the files and note the IDs you need later:
 
@@ -164,10 +167,27 @@ Before you start: `ACCESS_POLICY_ID` must be set, and every zone, network and se
 
 ```bash
 cat inputs/rules.csv
+```
+
+```text
+rule_name,src_zones,dst_zones,src_networks,dst_networks,service_objects,action,enabled,log_begin,log_end,comment
+ALLOW_APP1_DB,inside,server,APP1_HOST,DB1_HOST,MYSQL_TCP,ALLOW,true,false,true,Approved CHG12345
+ALLOW_DNS,inside,outside,APP1_NET,DNS1,DNS_UDP,ALLOW,true,false,true,Approved CHG12346
+```
+
+Put several names in one field with `;` (for example `inside;dmz`), or leave it empty for "any".
+
+```bash
 python3 python/policy/validate_rules.py inputs/rules.csv
 ```
 
-This validator **logs in to FMC** and resolves every name. If it fails with, for example, `Validation FAILED — Row 2: unknown zone server`, row 2 uses a zone FMC does not have. Compare with `outputs/reports/security_zones.json` (the lab has `inside` and `outside`), fix the CSV and re-run.
+This validator **logs in to FMC** and resolves every name. The first run fails on purpose:
+
+```text
+Validation FAILED — Row 2: unknown zone server
+```
+
+Row 2 (the header is row 1) uses the zone `server`, which the lab FMC does not have. Compare with `outputs/reports/security_zones.json` (the lab has `inside` and `outside`), change `server` to `inside`, save and re-run until you see `Validation PASSED`.
 
 ```bash
 python3 python/policy/create_rules.py inputs/rules.csv
@@ -191,6 +211,24 @@ A second run shows `SKIP  Rule already exists`. In **Policies ▸ Access Control
 
 ---
 
+## Step 6b — USE CASE 5 (optional): Manual NAT rules
+
+Not part of the guided dCloud steps, but included in the starter kit.
+
+1. Find your NAT policy ID (**Devices ▸ NAT**, or API Explorer `GET /policy/ftdnatpolicies`) and set `NAT_POLICY_ID` in `python/.env`.
+2. Review `inputs/nat.csv` (`name,nat_type,source_network,translated_network,destination_interface`; `nat_type` is `STATIC` or `DYNAMIC`; `destination_interface` is a security zone such as `outside`).
+
+```bash
+python3 python/nat/validate_nat.py inputs/nat.csv
+python3 python/nat/create_manual_nat.py inputs/nat.csv --dry-run
+python3 python/nat/create_manual_nat.py inputs/nat.csv
+column -s, -t < outputs/reports/nat_result.csv
+```
+
+FMC manual NAT rules have no name, so the CSV name is stored in the rule **description** and used to skip rules that already exist. Manual NAT payloads can differ between FMC releases — confirm them in API Explorer first. Check the rules under **Devices ▸ NAT ▸ your policy**.
+
+---
+
 ## Step 7 — Deploy the policy to the firewall
 
 FMC stores the configuration, but the FTD enforces only what is **deployed**. The scripts never deploy automatically.
@@ -210,14 +248,16 @@ python3 python/reports/compliance_report.py
 column -s, -t < outputs/reports/compliance_report.csv
 ```
 
-| Finding | What it means |
+The report has three columns: `type`, `name`, `detail`.
+
+| `type` | What it means |
 |---------|---------------|
-| `NAMING` | Name does not match `NAMING_PATTERN` (for example a lower-case, misspelled `gatway_198.18.1.1`) |
+| `NAMING` | Name does not follow the starter naming policy — it must start with `APP`, `NET_`, `HOST_`, `DB` or `DNS` (for example the misspelled `gatway_198.18.1.1`) |
 | `DUPLICATE_VALUE` | Another object already has the same IP/subnet |
 | `RULE_LOGGING` | Rule does not log at end of connection (`logEnd`) |
 | `RULE_COMMENT` | Rule has no comment explaining why it exists |
 
-System-defined objects such as `any-ipv4` are skipped by default. Add `--include-system` to check them too. A compliance check is only as good as the rules you code — tune `NAMING_PATTERN` for your standards.
+System-defined objects such as `any-ipv4` are skipped by default (the original starter flagged them too); add `--include-system` to check them. A compliance check is only as good as the rules you code — set `NAMING_PATTERN` to your own standard.
 
 ---
 
@@ -229,6 +269,7 @@ System-defined objects such as `any-ipv4` are skipped by default. Add `--include
 | UC 2 Objects | CSV → validated → created, idempotently |
 | UC 3 Services | Protocol-port objects from code |
 | UC 4 Rules | Validation against live FMC, then rule creation |
+| UC 5 NAT (optional) | Manual NAT rules from code |
 | Deploy | Configuration pushed to the FTD |
 | UC 6 Compliance | Read-only audit reporting |
 
@@ -244,7 +285,8 @@ System-defined objects such as `any-ipv4` are skipped by default. Add `--include
 | `Missing settings: FMC_HOST ...` | `python/.env` not created or empty | `cp python/.env.example python/.env` and fill it in |
 | `Authentication failed (HTTP 401)` | Wrong host or credentials | Check `FMC_HOST`, `FMC_USERNAME`, `FMC_PASSWORD` |
 | SSL / certificate error | Lab FMC uses a self-signed certificate | Set `VERIFY_SSL=false` (lab only) |
-| `Validation FAILED — Row N: unknown zone …` | Zone in `rules.csv` does not exist | Use names from `security_zones.json` |
+| `Validation FAILED — Row N: unknown zone …` | Zone in `rules.csv` does not exist (row 2 `server` is deliberate) | Use names from `security_zones.json` |
+| `NAT_POLICY_ID is not set` | Optional UC 5 not configured | Set `NAT_POLICY_ID` in `python/.env` |
 | `ACCESS_POLICY_ID is not set` / `not found` | Missing or wrong policy ID | Copy the `id` from `access_policies.json` |
 | `FMC rate limit reached; retrying` | More than ~120 calls per minute | Nothing to do; the client waits and retries |
 | Rules exist on FMC but traffic is unchanged | Not deployed | Step 7 |

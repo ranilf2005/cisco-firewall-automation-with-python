@@ -79,6 +79,16 @@ def network_error(value: str) -> str | None:
     return None
 
 
+def split_names(value: str) -> list[str]:
+    """Split a CSV cell that may hold several names separated by ';'."""
+    return [v.strip() for v in (value or "").split(";") if v.strip()]
+
+
+def row_number(index: int) -> int:
+    """Spreadsheet-style row number for data row `index` (0-based): the header is row 1."""
+    return index + 2
+
+
 def find_duplicates(values: Iterable[str]) -> set[str]:
     seen: set[str] = set()
     dupes: set[str] = set()

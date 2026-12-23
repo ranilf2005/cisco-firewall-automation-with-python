@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make "common" importable
 
 from common.logger import get_logger
-from common.utils import InputError, find_duplicates, is_ip_address, network_error, read_csv
+from common.utils import InputError, is_ip_address, network_error, read_csv, row_number
 
 log = get_logger(__name__)
 COLUMNS = ["name", "type", "value", "description"]
@@ -22,23 +22,28 @@ MAX_NAME = 64
 
 def validate_rows(rows: list[dict[str, str]]) -> list[str]:
     errors: list[str] = []
-    for dup in sorted(find_duplicates(r["name"] for r in rows if r["name"])):
-        errors.append(f"duplicate name in file: {dup}")
-    for i, row in enumerate(rows, start=1):
+    seen: set[str] = set()
+    for i, row in enumerate(rows):
+        n = row_number(i)
         name, kind, value = row["name"], row["type"].lower(), row["value"]
         if not name:
-            errors.append(f"Row {i}: name is empty")
+            errors.append(f"Row {n}: name is empty")
         elif len(name) > MAX_NAME or " " in name:
-            errors.append(f"Row {i}: name '{name}' must be 1-{MAX_NAME} characters without spaces")
+            errors.append(f"Row {n}: name '{name}' must be 1-{MAX_NAME} characters without spaces")
+        elif name.lower() in seen:
+            errors.append(f"Row {n}: duplicate object name in CSV: {name}")
+        seen.add(name.lower())
         if kind == "host":
-            if not is_ip_address(value):
-                errors.append(f"Row {i}: '{value}' is not a valid host IP address")
+            if "/" in value:
+                errors.append(f"Row {n}: Host type cannot use subnet value {value}")
+            elif not is_ip_address(value):
+                errors.append(f"Row {n}: invalid IP or subnet value {value}")
         elif kind == "network":
             reason = network_error(value)
             if reason:
-                errors.append(f"Row {i}: '{value}' is not a valid network ({reason})")
+                errors.append(f"Row {n}: Network type should use a valid CIDR subnet, got {value} ({reason})")
         else:
-            errors.append(f"Row {i}: type must be Host or Network, got '{row['type']}'")
+            errors.append(f"Row {n}: invalid type {row['type']}; use Host or Network")
     return errors
 
 

@@ -32,7 +32,7 @@ def create_services(client: FMCClient, rows: list[dict[str, str]], dry_run: bool
         proto = row["protocol"].upper()
         result = {"name": row["name"], "protocol": proto, "port": row["port"]}
         if row["name"].lower() in existing:
-            result.update(status="SKIP", detail="Service already exists")
+            result.update(status="SKIP", detail="Service already exists by name")
         elif dry_run:
             result.update(status="PLAN", detail="Would be created (dry run)")
         else:
@@ -48,7 +48,7 @@ def create_services(client: FMCClient, rows: list[dict[str, str]], dry_run: bool
                 result.update(status="CREATED", detail=f"Service created (id {created.get('id', 'n/a')})")
                 existing.add(row["name"].lower())
             except FMCError as exc:
-                result.update(status="ERROR", detail=str(exc))
+                result.update(status="FAILED", detail=str(exc))
         log.info("%-8s %s %s/%s", result["status"], row["name"], proto, row["port"])
         results.append(result)
     return results
@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out = write_csv(settings.reports_dir / "services_result.csv", results, RESULT_FIELDS)
     log.info("Service creation complete: %s", out)
-    return 1 if any(r["status"] == "ERROR" for r in results) else 0
+    return 1 if any(r["status"] == "FAILED" for r in results) else 0
 
 
 if __name__ == "__main__":

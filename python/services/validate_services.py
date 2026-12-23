@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make "common" importable
 
 from common.logger import get_logger
-from common.utils import InputError, find_duplicates, read_csv
+from common.utils import InputError, read_csv, row_number
 
 log = get_logger(__name__)
 COLUMNS = ["name", "protocol", "port", "description"]
@@ -32,15 +32,21 @@ def port_error(port: str) -> str | None:
 
 
 def validate_rows(rows: list[dict[str, str]]) -> list[str]:
-    errors = [f"duplicate name in file: {d}" for d in sorted(find_duplicates(r["name"] for r in rows if r["name"]))]
-    for i, row in enumerate(rows, start=1):
-        if not row["name"] or " " in row["name"]:
-            errors.append(f"Row {i}: name must be set and contain no spaces")
+    errors: list[str] = []
+    seen: set[str] = set()
+    for i, row in enumerate(rows):
+        n = row_number(i)
+        name = row["name"]
+        if not name or " " in name:
+            errors.append(f"Row {n}: name must be set and contain no spaces")
+        elif name.lower() in seen:
+            errors.append(f"Row {n}: duplicate service name {name}")
+        seen.add(name.lower())
         if row["protocol"].upper() not in {"TCP", "UDP"}:
-            errors.append(f"Row {i}: protocol must be TCP or UDP, got '{row['protocol']}'")
+            errors.append(f"Row {n}: invalid protocol {row['protocol']}")
         reason = port_error(row["port"])
         if reason:
-            errors.append(f"Row {i}: '{row['port']}' — {reason}")
+            errors.append(f"Row {n}: invalid port {row['port']} ({reason})")
     return errors
 
 

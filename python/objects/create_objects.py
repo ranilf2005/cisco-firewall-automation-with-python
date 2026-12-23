@@ -33,7 +33,7 @@ def create_objects(client: FMCClient, rows: list[dict[str, str]], dry_run: bool 
         kind = row["type"].lower()
         result = {"name": row["name"], "type": row["type"].capitalize(), "value": row["value"]}
         if row["name"].lower() in existing:
-            result.update(status="SKIP", detail="Object already exists")
+            result.update(status="SKIP", detail="Object already exists by name")
         elif dry_run:
             result.update(status="PLAN", detail="Would be created (dry run)")
         else:
@@ -48,7 +48,7 @@ def create_objects(client: FMCClient, rows: list[dict[str, str]], dry_run: bool 
                 result.update(status="CREATED", detail=f"Object created (id {created.get('id', 'n/a')})")
                 existing.add(row["name"].lower())
             except FMCError as exc:
-                result.update(status="ERROR", detail=str(exc))
+                result.update(status="FAILED", detail=str(exc))
         log.info("%-8s %s", result["status"], row["name"])
         results.append(result)
     return results
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     out = write_csv(settings.reports_dir / "objects_result.csv", results, RESULT_FIELDS)
     log.info("Object creation complete: %s", out)
-    return 1 if any(r["status"] == "ERROR" for r in results) else 0
+    return 1 if any(r["status"] == "FAILED" for r in results) else 0
 
 
 if __name__ == "__main__":

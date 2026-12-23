@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """USE CASE 4 - validate inputs/rules.csv, offline and against the live FMC.
 
-Columns:
-  name,action,source_zone,destination_zone,source_network,destination_network,service,log,comment
+Columns (same as the dCloud starter kit):
+  rule_name,src_zones,dst_zones,src_networks,dst_networks,service_objects,
+  action,enabled,log_begin,log_end,comment
 
+- zones / networks / service_objects: one or more names separated by ';'
+  (leave empty for "any"); every name must already exist on FMC
 - action: ALLOW, BLOCK, BLOCK_RESET, TRUST or MONITOR
-- zones, networks and service must already exist on FMC (leave empty for "any")
-- log: true/false (log at end of connection)
+- enabled, log_begin, log_end: true/false
+Row numbers count the header as row 1, like a spreadsheet.
 """
 
 from __future__ import annotations
@@ -20,41 +23,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make "common" im
 from common.config import ConfigError, load_settings
 from common.fmc_client import FMCClient, FMCError
 from common.logger import get_logger
-from common.utils import InputError, find_duplicates, read_csv
+from common.utils import InputError, read_csv, row_number, split_names
 
 log = get_logger(__name__)
 COLUMNS = [
-    "name", "action", "source_zone", "destination_zone",
-    "source_network", "destination_network", "service", "log", "comment",
+    "rule_name", "src_zones", "dst_zones", "src_networks", "dst_networks",
+    "service_objects", "action", "enabled", "log_begin", "log_end", "comment",
 ]
 ACTIONS = {"ALLOW", "BLOCK", "BLOCK_RESET", "TRUST", "MONITOR"}
-BOOL = {"true", "false", "yes", "no", ""}
+BOOL = {"true", "false", "yes", "no", "1", "0", "y", "n", ""}
 
-# CSV column -> lookup table it must exist in
+# CSV column -> (lookup table, word used in error messages)
 REFERENCES = {
-    "source_zone": "zone",
-    "destination_zone": "zone",
-    "source_network": "network",
-    "destination_network": "network",
-    "service": "service",
+    "src_zones": ("zone", "zone"),
+    "dst_zones": ("zone", "zone"),
+    "src_networks": ("network", "network object"),
+    "dst_networks": ("network", "network object"),
+    "service_objects": ("service", "service object"),
 }
 
 
 def validate_rows_offline(rows: list[dict[str, str]]) -> list[str]:
-    dupes = sorted(find_duplicates(r["name"] for r in rows if r["name"]))
-    errors = [f"duplicate rule name in file: {d}" for d in dupes]
-    for i, row in enumerate(rows, start=1):
-        if not row["name"]:
-            errors.append(f"Row {i}: name is empty")
+    errors: list[str] = []
+    seen: set[str] = set()
+    for i, row in enumerate(rows):
+        n = row_number(i)
+        name = row["rule_name"]
+        if not name:
+            errors.append(f"Row {n}: rule_name is empty")
+        elif name.lower() in seen:
+            errors.append(f"Row {n}: duplicate rule name {name}")
+        seen.add(name.lower())
         if row["action"].upper() not in ACTIONS:
-            errors.append(f"Row {i}: action must be one of {', '.join(sorted(ACTIONS))}")
-        if row["log"].lower() not in BOOL:
-            errors.append(f"Row {i}: log must be true or false")
+            errors.append(f"Row {n}: invalid action {row['action']}")
+        for col in ("enabled", "log_begin", "log_end"):
+            if row[col].lower() not in BOOL:
+                errors.append(f"Row {n}: {col} must be true or false")
     return errors
 
 
 def build_lookup(client: FMCClient) -> dict[str, dict[str, dict]]:
     """Name (lower case) -> {id, name, type} for zones, network objects/groups and services."""
+
     def index(*suffixes: str) -> dict[str, dict]:
         table = {}
         for suffix in suffixes:
@@ -71,11 +81,11 @@ def build_lookup(client: FMCClient) -> dict[str, dict[str, dict]]:
 
 def validate_references(rows: list[dict[str, str]], lookup: dict[str, dict[str, dict]]) -> list[str]:
     errors = []
-    for i, row in enumerate(rows, start=1):
-        for column, table in REFERENCES.items():
-            value = row[column]
-            if value and value.lower() not in lookup[table]:
-                errors.append(f"Row {i}: unknown {table} {value}")
+    for i, row in enumerate(rows):
+        for column, (table, word) in REFERENCES.items():
+            for name in split_names(row[column]):
+                if name.lower() not in lookup[table]:
+                    errors.append(f"Row {row_number(i)}: unknown {word} {name}")
     return errors
 
 

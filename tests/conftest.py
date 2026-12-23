@@ -51,7 +51,7 @@ TOKEN_HEADERS = {"X-auth-access-token": "tok", "X-auth-refresh-token": "ref", "D
 @pytest.fixture
 def settings(tmp_path):
     return Settings(fmc_host="https://fmc.example", fmc_username="api", fmc_password="secret",
-                    access_policy_id="pol-1", reports_dir=tmp_path)
+                    access_policy_id="pol-1", nat_policy_id="nat-1", reports_dir=tmp_path)
 
 
 class FakeClient:

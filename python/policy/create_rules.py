@@ -19,34 +19,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # make "common" im
 from common.config import ConfigError, load_settings
 from common.fmc_client import FMCClient, FMCError
 from common.logger import get_logger
-from common.utils import InputError, write_csv
+from common.utils import InputError, split_names, write_csv
 from policy.validate_rules import REFERENCES, load_and_validate
 
 log = get_logger(__name__)
 RESULT_FIELDS = ["rule_name", "status", "detail"]
 PAYLOAD_KEYS = {
-    "source_zone": "sourceZones",
-    "destination_zone": "destinationZones",
-    "source_network": "sourceNetworks",
-    "destination_network": "destinationNetworks",
-    "service": "destinationPorts",
+    "src_zones": "sourceZones",
+    "dst_zones": "destinationZones",
+    "src_networks": "sourceNetworks",
+    "dst_networks": "destinationNetworks",
+    "service_objects": "destinationPorts",
 }
 
 
+def _yes(value: str) -> bool:
+    return value.strip().lower() in {"true", "yes", "1", "y"}
+
+
 def build_payload(row: dict[str, str], lookup: dict[str, dict[str, dict]]) -> dict:
-    log_end = row["log"].lower() in {"true", "yes"}
+    log_begin, log_end = _yes(row["log_begin"]), _yes(row["log_end"])
     payload: dict = {
-        "name": row["name"],
+        "name": row["rule_name"],
         "type": "AccessRule",
         "action": row["action"].upper(),
-        "enabled": True,
-        "logBegin": False,
+        "enabled": _yes(row["enabled"]) if row["enabled"] else True,
+        "logBegin": log_begin,
         "logEnd": log_end,
-        "sendEventsToFMC": log_end,
+        "sendEventsToFMC": log_begin or log_end,
     }
     for column, key in PAYLOAD_KEYS.items():
-        if row[column]:
-            payload[key] = {"objects": [lookup[REFERENCES[column]][row[column].lower()]]}
+        table = REFERENCES[column][0]
+        names = split_names(row[column])
+        if names:
+            payload[key] = {"objects": [lookup[table][n.lower()] for n in names]}
     if row.get("comment"):
         payload["newComments"] = [row["comment"]]
     return payload
@@ -58,8 +64,9 @@ def create_rules(client: FMCClient, policy_id: str, rows: list[dict[str, str]], 
     existing = {r.get("name", "").lower() for r in client.get_all(path, expanded=False)}
     results = []
     for row in rows:
-        result = {"rule_name": row["name"]}
-        if row["name"].lower() in existing:
+        name = row["rule_name"]
+        result = {"rule_name": name}
+        if name.lower() in existing:
             result.update(status="SKIP", detail="Rule already exists")
         elif dry_run:
             result.update(status="PLAN", detail="Would be created (dry run)")
@@ -67,10 +74,10 @@ def create_rules(client: FMCClient, policy_id: str, rows: list[dict[str, str]], 
             try:
                 client.post(path, json=build_payload(row, lookup))
                 result.update(status="CREATED", detail="Access rule created")
-                existing.add(row["name"].lower())
+                existing.add(name.lower())
             except FMCError as exc:
-                result.update(status="ERROR", detail=str(exc))
-        log.info("%-8s %s", result["status"], row["name"])
+                result.update(status="FAILED", detail=str(exc))
+        log.info("%-8s %s", result["status"], name)
         results.append(result)
     return results
 
@@ -96,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     log.info("Rule creation complete: %s", out)
     if any(r["status"] == "CREATED" for r in results):
         log.warning("Changes are NOT live yet. Deploy the policy from FMC to the FTD (Deploy > Deployment).")
-    return 1 if any(r["status"] == "ERROR" for r in results) else 0
+    return 1 if any(r["status"] == "FAILED" for r in results) else 0
 
 
 if __name__ == "__main__":

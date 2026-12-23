@@ -6,7 +6,7 @@
 [![Cisco Secure Firewall](https://img.shields.io/badge/Cisco-Secure%20Firewall%20FMC-049fd9?logo=cisco)](https://developer.cisco.com/secure-firewall/)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](./CODE_OF_CONDUCT.md)
 
-Python scripts that automate **Cisco Secure Firewall Management Center (FMC)** through its REST API: export the inventory, create network objects, services and access rules from CSV files, and run a read-only compliance report. This is the code for **Lab 2 · Part 1** of the [Secure Firewall Automation dCloud lab](https://ranilf2005.github.io/dcloud_automation/lab2-python/).
+Python scripts that automate **Cisco Secure Firewall Management Center (FMC)** through its REST API: export the inventory, create network objects, services, access rules and (optionally) manual NAT rules from CSV files, and run a read-only compliance report. The scripts, CSV formats and commands match the **dCloud Secure Firewall Automation starter kit** (`~/secure-firewall-automation-starter`). This is the code for **Lab 2 · Part 1** of the [Secure Firewall Automation dCloud lab](https://ranilf2005.github.io/dcloud_automation/lab2-python/).
 
 > [!WARNING]
 > **Lab and learning use only.** These are proof-of-concept scripts for labs, demos and workshops. Do not run them against production firewalls. Adapt, validate and test them for your environment and follow your change-control process.
@@ -22,7 +22,7 @@ flowchart LR
   fmc -->|Deploy (manual)| ftd["FTD"]
 ```
 
-**Status:** `1.0.0` · Beta · for labs, demos and workshops — not production. Built for FMC 7.6 in the Cisco dCloud lab. 14 offline unit tests (no FMC needed).
+**Status:** `1.1.0` · Beta · for labs, demos and workshops — not production. Built for FMC 7.6 in the Cisco dCloud lab. 19 offline unit tests (no FMC needed).
 
 ## Use Case
 
@@ -32,7 +32,7 @@ flowchart LR
 
 | Outcome | Manual (GUI) | With these scripts |
 |---|---|---|
-| Create 4 objects, 3 services, 2 rules | ~9 GUI forms | 3 commands |
+| Create 4 objects, 3 services, 2 rules, 2 NAT rules | ~11 GUI forms | 4 commands |
 | Re-run safety | Duplicates possible | Existing items reported as `SKIP` |
 | Bad input | Found after the change | Rejected before anything is sent |
 | Audit | Manual review | `compliance_report.csv` |
@@ -49,7 +49,7 @@ flowchart LR
 
 **Ideas that would extend this**
 - Automated deployment through `/deployment/deploymentrequests` after review.
-- Manual NAT use case (`nat/`), object groups, rule placement (sections/categories).
+- VPN and device onboarding (guided steps in [docs/ADVANCED_USE_CASES.md](./docs/ADVANCED_USE_CASES.md)), object groups, rule placement (sections/categories).
 - Excluding more system objects or adding custom checks in the compliance report.
 
 ## Installation
@@ -109,9 +109,11 @@ All settings live in `python/.env` (git-ignored). Environment variables that are
 | `FMC_DOMAIN_UUID` | from login token (Global) | Domain all calls are scoped to |
 | `VERIFY_SSL` | `true` | Set `false` only for a lab FMC with a self-signed certificate |
 | `ACCESS_POLICY_ID` | — | Policy for rules (UC 4) and compliance (UC 6) |
-| `OBJECTS_INPUT` / `SERVICES_INPUT` / `RULES_INPUT` | `inputs/*.csv` | Default input files |
-| `NAMING_PATTERN` | `^[A-Z0-9][A-Z0-9_\-]*$` | Naming policy used by the compliance report |
+| `NAT_POLICY_ID` | — | NAT policy for the optional UC 5 |
+| `OBJECTS_INPUT` / `SERVICES_INPUT` / `RULES_INPUT` / `NAT_INPUT` | `inputs/*.csv` | Default input files |
+| `NAMING_PATTERN` | starter policy `^(APP\|NET_\|HOST_\|DB\|DNS)` | Naming policy used by the compliance report |
 | `LOG_LEVEL` | `INFO` | Set `DEBUG` for more detail |
+| `LOG_TO_FILE` | `true` | Also write `outputs/logs/automation.log` |
 
 ### Input files
 
@@ -119,9 +121,12 @@ All settings live in `python/.env` (git-ignored). Environment variables that are
 |---|---|
 | `inputs/objects.csv` | `name,type,value,description` (`type` = `Host` or `Network`) |
 | `inputs/services.csv` | `name,protocol,port,description` (`TCP`/`UDP`, `443` or `8000-8080`) |
-| `inputs/rules.csv` | `name,action,source_zone,destination_zone,source_network,destination_network,service,log,comment` |
+| `inputs/rules.csv` | `rule_name,src_zones,dst_zones,src_networks,dst_networks,service_objects,action,enabled,log_begin,log_end,comment` |
+| `inputs/nat.csv` | `name,nat_type,source_network,translated_network,destination_interface` (`STATIC`/`DYNAMIC`) |
 
-In `rules.csv`, leave a zone, network or service empty for "any". Every name you use must already exist on FMC.
+In `rules.csv`, put several names in one field separated by `;` (for example `inside;dmz`), or leave a field empty for "any". Every name must already exist on FMC. Validation errors use spreadsheet row numbers (the header is row 1).
+
+> **Lab teaching point:** as in the dCloud starter kit, row 2 of `inputs/rules.csv` uses the zone `server`, which does not exist on the lab FMC. `validate_rules.py` reports `Row 2: unknown zone server`; the lab asks you to fix it (use `inside`).
 
 ## Usage
 
@@ -139,6 +144,8 @@ Run every command from the repository root with the virtual environment active.
 | UC 4 | `policy/validate_rules.py` | Read-only | Checks `rules.csv` against the live FMC |
 | UC 4 | `policy/create_rules.py` | Write | Adds missing rules to `ACCESS_POLICY_ID` |
 | UC 4 | `policy/get_rules.py` | Read-only | Lists the rules in the policy |
+| UC 5 (optional) | `nat/validate_nat.py` | Read-only | Checks `nat.csv` against the live FMC |
+| UC 5 (optional) | `nat/create_manual_nat.py` | Write | Adds missing manual NAT rules to `NAT_POLICY_ID` |
 | UC 6 | `reports/compliance_report.py` | Read-only | Naming, duplicate values, rule logging, rule comments |
 
 ### Full run
@@ -153,8 +160,12 @@ python3 python/objects/create_objects.py inputs/objects.csv
 python3 python/services/validate_services.py inputs/services.csv
 python3 python/services/create_services.py inputs/services.csv
 
-python3 python/policy/validate_rules.py inputs/rules.csv
+python3 python/policy/validate_rules.py inputs/rules.csv   # fix row 2 (zone server) first
 python3 python/policy/create_rules.py inputs/rules.csv
+
+# Optional UC 5 (set NAT_POLICY_ID first)
+python3 python/nat/validate_nat.py inputs/nat.csv
+python3 python/nat/create_manual_nat.py inputs/nat.csv --dry-run
 
 # Deploy from the FMC GUI: Deploy > Deployment > select the FTD > Deploy
 
@@ -162,7 +173,9 @@ python3 python/reports/compliance_report.py
 column -s, -t < outputs/reports/compliance_report.csv
 ```
 
-Re-running any create script is safe: existing items are reported as `SKIP`.
+Re-running any create script is safe: existing items are reported as `SKIP`. Every run is also logged to `outputs/logs/automation.log`.
+
+**Rollback (lab):** objects/services — delete the new test objects in FMC; rules and NAT — delete the new rules, then deploy; reports are read-only. See [docs/TESTING.md](./docs/TESTING.md).
 
 ### Running the checks
 
@@ -179,12 +192,16 @@ pytest -q
 LICENSES/               License texts (REUSE/SPDX)
 docs/
   lab-guide.md          Step-by-step lab (dCloud)
+  TESTING.md            Test order, per-use-case checks, rollback
+  ADVANCED_USE_CASES.md VPN and device onboarding (guided steps)
+  REFERENCES.md         Cisco documentation used
   images/               Screenshots for the guide
-inputs/                 objects.csv, services.csv, rules.csv
+inputs/                 objects.csv, services.csv, rules.csv, nat.csv
 outputs/reports/        Generated JSON/CSV results (git-ignored)
+outputs/logs/           automation.log (git-ignored)
 python/
   common/               config, fmc_client, logger, utils
-  inventory/ objects/ services/ policy/ reports/
+  inventory/ objects/ services/ policy/ nat/ reports/
   .env.example          Settings template (copy to .env)
   requirements.txt, requirements-dev.txt
 tests/                  Offline unit tests with a fake FMC
@@ -196,6 +213,7 @@ LICENSE, NOTICE, SECURITY.md
 ## Documentation
 
 - [Lab guide](./docs/lab-guide.md) — the full step-by-step lab with expected output
+- [Testing and validation](./docs/TESTING.md) · [Advanced use cases](./docs/ADVANCED_USE_CASES.md) · [References](./docs/REFERENCES.md)
 - [Published lab (with screenshots)](https://ranilf2005.github.io/dcloud_automation/lab2-python/)
 - [Security](./SECURITY.md) — guardrails and operator responsibilities
 - [FMC REST API Quick Start Guide](https://www.cisco.com/c/en/us/support/security/defense-center/products-programming-reference-guides-list.html)
@@ -214,8 +232,8 @@ LICENSE, NOTICE, SECURITY.md
 ## Known issues
 
 - Deployment to FTD is manual (by design).
-- `rules.csv` supports one zone, network and service per field; rules are added to the policy's default section.
-- The NAT use case from the dCloud starter kit is not included.
+- Rules are added to the policy's default section (no section/category placement).
+- Manual NAT payloads differ between FMC releases. UC 5 is optional: confirm the payload in API Explorer and use `--dry-run` first. FMC manual NAT rules have no name, so the CSV name is stored in the rule description.
 - The compliance naming check is intentionally simple; tune `NAMING_PATTERN` for your standards.
 
 ## Getting help

@@ -4,6 +4,7 @@
 
 Checks:
   NAMING           object name does not match NAMING_PATTERN
+                   (default: the starter policy, names start with APP, NET_, HOST_, DB or DNS)
   DUPLICATE_VALUE  two network objects have the same value
   RULE_LOGGING     access rule does not log at end of connection (logEnd)
   RULE_COMMENT     access rule has no comment
@@ -28,7 +29,7 @@ from common.logger import get_logger
 from common.utils import write_csv
 
 log = get_logger(__name__)
-FIELDS = ["finding_type", "name", "detail"]
+FIELDS = ["type", "name", "detail"]
 
 
 def is_system_object(obj: dict) -> bool:
@@ -44,11 +45,12 @@ def check_objects(objects: list[dict], pattern: str, include_system: bool = Fals
     for obj in sorted(candidates, key=lambda o: o.get("name", "")):
         name, value = obj.get("name", ""), (obj.get("value") or "").lower()
         if not name_re.match(name):
-            findings.append({"finding_type": "NAMING", "name": name, "detail": f"does not match {pattern}"})
+            detail = f"Object name does not match naming policy {pattern}"
+            findings.append({"type": "NAMING", "name": name, "detail": detail})
         if value:
             if value in first_by_value:
                 findings.append({
-                    "finding_type": "DUPLICATE_VALUE",
+                    "type": "DUPLICATE_VALUE",
                     "name": name,
                     "detail": f"same value {value} as {first_by_value[value]}",
                 })
@@ -62,9 +64,9 @@ def check_rules(rules: list[dict]) -> list[dict]:
     for rule in rules:
         name = rule.get("name", "")
         if not rule.get("logEnd"):
-            findings.append({"finding_type": "RULE_LOGGING", "name": name, "detail": "log at end of connection is off"})
+            findings.append({"type": "RULE_LOGGING", "name": name, "detail": "Rule does not have logEnd enabled"})
         if not (rule.get("commentHistoryList") or rule.get("newComments")):
-            findings.append({"finding_type": "RULE_COMMENT", "name": name, "detail": "rule has no comment"})
+            findings.append({"type": "RULE_COMMENT", "name": name, "detail": "Rule has no comment"})
     return findings
 
 
@@ -86,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     out = write_csv(settings.reports_dir / "compliance_report.csv", findings, FIELDS)
     counts: dict[str, int] = {}
     for f in findings:
-        counts[f["finding_type"]] = counts.get(f["finding_type"], 0) + 1
+        counts[f["type"]] = counts.get(f["type"], 0) + 1
     log.info("Findings: %s", ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "none")
     log.info("Compliance report written to %s", out)
     return 0

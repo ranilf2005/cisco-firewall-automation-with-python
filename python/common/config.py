@@ -19,6 +19,10 @@ ENV_FILE = PROJECT_ROOT / "python" / ".env"
 REPORTS_DIR = PROJECT_ROOT / "outputs" / "reports"
 
 
+# Starter naming policy: object names start with an approved prefix.
+DEFAULT_NAMING_PATTERN = r"^(APP|NET_|HOST_|DB|DNS)"
+
+
 class ConfigError(ValueError):
     """Raised when required settings are missing or unsafe."""
 
@@ -37,10 +41,12 @@ class Settings:
     domain_uuid: str = ""
     verify_ssl: bool = True
     access_policy_id: str = ""
+    nat_policy_id: str = ""
     objects_input: str = "inputs/objects.csv"
     services_input: str = "inputs/services.csv"
     rules_input: str = "inputs/rules.csv"
-    naming_pattern: str = r"^[A-Z0-9][A-Z0-9_\-]*$"
+    nat_input: str = "inputs/nat.csv"
+    naming_pattern: str = DEFAULT_NAMING_PATTERN
     reports_dir: Path = REPORTS_DIR
 
 
@@ -68,8 +74,10 @@ def load_settings(env_file: Path | None = ENV_FILE) -> Settings:
         domain_uuid=os.getenv("FMC_DOMAIN_UUID", "").strip(),
         verify_ssl=_as_bool(os.getenv("VERIFY_SSL"), default=True),
         access_policy_id=os.getenv("ACCESS_POLICY_ID", "").strip(),
+        nat_policy_id=os.getenv("NAT_POLICY_ID", "").strip(),
         objects_input=os.getenv("OBJECTS_INPUT", "inputs/objects.csv"),
         services_input=os.getenv("SERVICES_INPUT", "inputs/services.csv"),
         rules_input=os.getenv("RULES_INPUT", "inputs/rules.csv"),
-        naming_pattern=os.getenv("NAMING_PATTERN", r"^[A-Z0-9][A-Z0-9_\-]*$"),
+        nat_input=os.getenv("NAT_INPUT", "inputs/nat.csv"),
+        naming_pattern=os.getenv("NAMING_PATTERN", DEFAULT_NAMING_PATTERN) or DEFAULT_NAMING_PATTERN,
     )
